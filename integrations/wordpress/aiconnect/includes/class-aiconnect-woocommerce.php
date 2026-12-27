@@ -10,7 +10,8 @@
  * class, even for a post type of its own named product.
  *
  * A variable product, such as a shirt in several sizes, also gives its variations when it is read in full, each with
- * its attributes and the price and stock the page shows once a shopper has chosen them.
+ * its attributes and the price and stock the page shows once a shopper has chosen them, and every product its weight,
+ * dimensions and visible attributes, as the Additional information tab shows them.
  *
  * @package AIConnect
  */
@@ -67,13 +68,59 @@ final class AIConnect_WooCommerce {
 	}
 
 	/**
-	 * What the description of get_post adds on a shop, so the visitor's model knows where a size or a color is.
+	 * What the product's Additional information tab shows: its weight, its dimensions and the attributes it
+	 * displays, each as the page words it. A hidden attribute stays out, and so does everything in a shop that has
+	 * removed the tab. Nothing for any other post.
+	 *
+	 * @param WP_Post $post The loop's current post.
+	 */
+	public static function detail_fields( WP_Post $post ): array {
+		$product = self::product( $post );
+		if ( ! $product || ! function_exists( 'wc_display_product_attributes' ) || ! function_exists( 'woocommerce_default_product_tabs' ) ) {
+			return array();
+		}
+		// WooCommerce reads the global product for its tabs, which a shortcode in the text may have changed, and adds
+		// them on a page, not on a REST request, so the product is set up and the default tabs are given here.
+		wc_setup_product_data( $post );
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's own filter.
+		$tabs = apply_filters( 'woocommerce_product_tabs', woocommerce_default_product_tabs() );
+		if ( ! is_array( $tabs ) || ! isset( $tabs['additional_information'] ) ) {
+			return array();
+		}
+		$rows = array();
+		$read = function ( $shown ) use ( &$rows ) {
+			$rows = is_array( $shown ) ? $shown : array();
+			return $shown;
+		};
+		add_filter( 'woocommerce_display_product_attributes', $read, PHP_INT_MAX );
+		ob_start();
+		try {
+			wc_display_product_attributes( $product );
+		} finally {
+			ob_end_clean();
+			remove_filter( 'woocommerce_display_product_attributes', $read, PHP_INT_MAX );
+		}
+		$details = array();
+		foreach ( $rows as $row ) {
+			$label = self::text( (string) ( $row['label'] ?? '' ) );
+			$value = self::text( (string) ( $row['value'] ?? '' ) );
+			if ( '' !== $label && '' !== $value ) {
+				// A custom attribute may share its label with the weight: both are kept.
+				$details[ $label ] = isset( $details[ $label ] ) ? $details[ $label ] . '; ' . $value : $value;
+			}
+		}
+		return $details ? array( 'additional_information' => $details ) : array();
+	}
+
+	/**
+	 * What the description of get_post adds on a shop, so the visitor's model knows where a size or a color is and
+	 * where a material or a weight is.
 	 */
 	public static function variations_note(): string {
 		if ( ! function_exists( 'wc_get_product' ) ) {
 			return '';
 		}
-		return ' A product with choices, such as a size or a color, also gives variations: the combinations the shop offers, each with its attributes, price and stock. A combination that is not listed is not offered, unless variations_total says that the product has more than the list.';
+		return ' A product with choices, such as a size or a color, also gives variations: the combinations the shop offers, each with its attributes, price and stock. A combination that is not listed is not offered, unless variations_total says that the product has more than the list. A product whose page shows them also gives additional_information: its weight, dimensions and attributes, such as its material. For a product with choices it names every value; variations says which are offered and in stock.';
 	}
 
 	private static function product( WP_Post $post ): ?WC_Product {

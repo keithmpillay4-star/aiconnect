@@ -85,6 +85,10 @@ product --name='Trail Runner Laces' --regular_price=5 --manage_stock=true --stoc
 # e2e/hidden-prices.php hides the price of these two, as a plugin that hides prices does.
 product --name='Trail Runner Gloves' --regular_price=40 --sale_price=30 --manage_stock=true --stock_quantity=5
 product --name='Trail Runner Poles' --regular_price=60
+# A product with a weight, dimensions, an attribute its page shows and one it hides, for its Additional information.
+product --name='Alpine Wool Sweater' --regular_price=89 --weight=1.2 \
+  --dimensions='{"length":"40","width":"30","height":"5"}' \
+  --attributes='[{"name":"Material","options":["Merino wool"],"visible":true},{"name":"Supplier code","options":["SUP-77"],"visible":false}]'
 
 # The WooCommerce tests, once for each stock display setting of the shop, which the pass names in WP_WOOCOMMERCE.
 for format in always low_amount no_amount; do

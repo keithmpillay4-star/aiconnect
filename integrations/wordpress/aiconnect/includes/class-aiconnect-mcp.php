@@ -388,6 +388,7 @@ final class AIConnect_Mcp {
 		// A shopper's choices come once, with the first part of the text.
 		if ( 0 === $start ) {
 			$entry += AIConnect_WooCommerce::variation_fields( $post );
+			$entry += AIConnect_WooCommerce::detail_fields( $post );
 		}
 		if ( $start > 0 || $length > self::MAX_CONTENT ) {
 			$entry['length'] = $length;

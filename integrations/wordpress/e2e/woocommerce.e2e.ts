@@ -77,6 +77,25 @@ test('a product gives the price and stock its page shows, and none its page hide
   expect(Object.keys(post)).toEqual(POST_FIELDS);
 });
 
+test('a product read in full gives what its Additional information shows', async ({ request }) => {
+  test.skip(STOCK_FORMAT !== 'always', 'scripts/e2e.sh runs this test with the stock quantity always shown');
+  const [sweater] = await callTool(request, 'search_posts', { query: 'Alpine Wool Sweater' }) as Entry[];
+  expect(sweater).not.toHaveProperty('additional_information');
+  const product = await callTool(request, 'get_post', { id: sweater.id }) as {
+    additional_information: Record<string, string>;
+  };
+  expect(Object.keys(product.additional_information)).toEqual(['Weight', 'Dimensions', 'Material']);
+  expect(product.additional_information.Weight).toMatch(/^1\.2 (kg|lbs)$/);
+  expect(product.additional_information.Dimensions).toMatch(/^40 × 30 × 5 (cm|in)$/);
+  expect(product.additional_information.Material).toBe('Merino wool');
+  // An attribute the page hides stays out of the whole entry.
+  expect(JSON.stringify(product)).not.toContain('SUP-77');
+
+  // A product with none of these gains no field.
+  const [shoes] = await callTool(request, 'search_posts', { query: 'Trail Runner Shoes' }) as Entry[];
+  expect(await callTool(request, 'get_post', { id: shoes.id })).not.toHaveProperty('additional_information');
+});
+
 test('a variable product read in full gives each variation with its price and stock', async ({ request }) => {
   test.skip(STOCK_FORMAT !== 'always', 'scripts/e2e.sh runs this test with the stock quantity always shown');
   const [shirt] = await callTool(request, 'search_posts', { query: 'Trail Runner Shirt' }) as Entry[];
